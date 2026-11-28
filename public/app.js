@@ -970,14 +970,24 @@ async function loadDashboard() {
   state.error = null;
   renderLoading();
   try {
-    const res = await fetch(
-      `/api/dashboard?chainId=${encodeURIComponent(state.chainId)}&range=${encodeURIComponent(state.range)}`,
-      { signal: controller.signal }
-    );
-    const body = await res.json().catch(() => ({}));
+    const targetUrl = `/api/dashboard?chainId=${encodeURIComponent(state.chainId)}&range=${encodeURIComponent(state.range)}`;
+    let ok;
+    let status;
+    let body;
+    const boot = typeof window !== 'undefined' ? window.__TM_BOOT__ : null;
+    if (boot && boot.url === targetUrl) {
+      window.__TM_BOOT__ = null;
+      ({ ok, status, body } = await boot.promise);
+    } else {
+      if (boot) window.__TM_BOOT__ = null;
+      const res = await fetch(targetUrl, { signal: controller.signal });
+      ok = res.ok;
+      status = res.status;
+      body = await res.json().catch(() => ({}));
+    }
     if (seq !== state.requestSeq) return;
-    if (!res.ok) {
-      throw new Error(body.detail || body.error || `HTTP ${res.status}`);
+    if (!ok) {
+      throw new Error(body.detail || body.error || `HTTP ${status}`);
     }
     state.data = body;
     renderAll(body);
