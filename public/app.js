@@ -163,6 +163,7 @@ function renderError(message) {
   el.heatmap.innerHTML = box;
   el.feed.innerHTML = box;
   el.methods.innerHTML = box;
+  ensureBrandFonts();
 }
 
 function renderHeaderMeta(data) {
@@ -907,6 +908,16 @@ function renderGrowth(primaryData, peerData) {
   });
 }
 
+let brandFontsLoaded = false;
+function ensureBrandFonts() {
+  if (brandFontsLoaded || typeof document === 'undefined' || !document.head) return;
+  brandFontsLoaded = true;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = '/fonts.css';
+  document.head.appendChild(link);
+}
+
 function renderAll(data) {
   renderHeaderMeta(data);
   renderKPIs(data);
@@ -918,6 +929,7 @@ function renderAll(data) {
   renderHeatmap(data);
   renderFeed(data);
   renderMethods(data);
+  ensureBrandFonts();
 }
 
 async function loadPeerChain(seq, primaryData) {
