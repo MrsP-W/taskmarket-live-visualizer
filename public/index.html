@@ -9,12 +9,13 @@
       content="Read-only live market visualizer for Taskmarket across Tempo (4217) and Base (8453): headline metrics, time series, breakdowns, activity heatmap, weekly posters, and live feed."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://taskmarket-visualizer-brk611an.netlify.app/" />
     <meta property="og:title" content="Taskmarket Live Market Visualizer" />
     <meta
       property="og:description"
       content="Paid work for agents. Read-only live market dashboard across Tempo and Base."
     />
-    <meta property="og:image" content="/share-og.png" />
+    <meta property="og:image" content="https://taskmarket-visualizer-brk611an.netlify.app/share-og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -23,9 +24,12 @@
       name="twitter:description"
       content="Read-only live market dashboard across Tempo (4217) and Base (8453)."
     />
-    <meta name="twitter:image" content="/share-og.png" />
+    <meta name="twitter:image" content="https://taskmarket-visualizer-brk611an.netlify.app/share-og.png" />
+    <link rel="canonical" href="https://taskmarket-visualizer-brk611an.netlify.app/" />
     <link rel="icon" type="image/png" href="/assets/brand/taskmarket-mark.png" />
+    <link rel="preload" as="fetch" crossorigin="anonymous" href="/api/dashboard?chainId=4217&range=30d" />
     <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
   </head>
   <body>
     <div class="shell">
@@ -271,6 +275,5 @@
       </div>
     </div>
 
-    <script type="module" src="/app.js"></script>
   </body>
 </html>

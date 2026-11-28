@@ -108,15 +108,15 @@ button {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 20px 16px 48px;
+  padding: 12px 14px 40px;
 }
 
 /* Header & Brand Sign-off */
 .topbar {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-bottom: 20px;
+  gap: 8px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -125,25 +125,25 @@ button {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px;
 }
 
-/* Clear space >= lockup height (28px) around the lockup */
+/* Clear space >= lockup height around the lockup */
 .lockup-wrap {
   display: inline-flex;
   align-items: center;
-  padding: 8px 0;
+  padding: 4px 0;
 }
 
 .lockup-img {
   display: block;
-  height: 28px;
+  height: 22px;
   width: auto;
 }
 
 .site-address {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--muted);
   letter-spacing: 0.02em;
 }
@@ -151,15 +151,15 @@ button {
 .hero {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 8px;
+  gap: 6px;
+  padding-top: 2px;
 }
 
 .hero-title {
   margin: 0;
   font-family: var(--font-serif);
   font-weight: 400;
-  font-size: clamp(2.1rem, 6vw, 3.4rem);
+  font-size: clamp(1.75rem, 5.5vw, 3.2rem);
   line-height: 1.05;
   color: var(--cream);
   letter-spacing: -0.01em;
@@ -174,31 +174,32 @@ button {
   margin: 0;
   max-width: 68ch;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.84rem;
+  line-height: 1.35;
 }
 
 /* Controls Bar */
 .controls {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 16px;
+  gap: 6px;
+  margin-top: 4px;
 }
 
 .control-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .control-label {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  margin-right: 4px;
+  margin-right: 2px;
 }
 
 .segmented {
@@ -207,7 +208,7 @@ button {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  padding: 3px;
+  padding: 2px;
   gap: 2px;
 }
 
@@ -215,8 +216,8 @@ button {
   background: transparent;
   border: none;
   border-radius: 7px;
-  padding: 6px 12px;
-  font-size: 0.85rem;
+  padding: 5px 9px;
+  font-size: 0.78rem;
   font-weight: 500;
   color: var(--muted);
   transition: background 140ms ease, color 140ms ease;
@@ -237,13 +238,13 @@ button {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 10px 14px;
+  gap: 6px 10px;
+  margin-top: 4px;
+  padding: 8px 10px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
 }
 
 .as-of-group {
@@ -339,15 +340,15 @@ button {
 .dashboard-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
-  margin-top: 20px;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .panel {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  padding: 18px;
+  padding: 14px;
   scroll-margin-top: 16px;
   min-width: 0;
 }
