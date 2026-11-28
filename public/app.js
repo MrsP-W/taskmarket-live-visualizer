@@ -710,12 +710,25 @@ function formatCohortTakeaway(primaryData, peerData) {
     return `In the latest closed UTC week (${latest.week}), ${name} recorded 0 distinct posters.`;
   }
   const pct = n => `${Math.round((n / total) * 100)}%`;
-  const driver =
-    latest.new > latest.retained + latest.returning
-      ? 'Driven primarily by first-time posters.'
-      : latest.retained >= latest.returning
-        ? 'Driven primarily by retained repeat posters.'
-        : 'Driven primarily by returning posters from earlier weeks.';
+  const cohortsRanked = [
+    { key: 'new', label: 'first-time posters', count: latest.new },
+    { key: 'retained', label: 'retained repeat posters', count: latest.retained },
+    { key: 'returning', label: 'returning posters from earlier weeks', count: latest.returning }
+  ];
+  const topCount = Math.max(...cohortsRanked.map(item => item.count));
+  const winners = cohortsRanked.filter(item => item.count === topCount);
+  let driver;
+  if (winners.length === 1) {
+    const w = winners[0];
+    driver =
+      w.count * 2 > total
+        ? `Driven primarily by ${w.label}.`
+        : `Largest cohort: ${w.label}.`;
+  } else if (winners.length === 2) {
+    driver = `Tied largest cohorts: ${winners[0].label} and ${winners[1].label}.`;
+  } else {
+    driver = 'Evenly split across first-time, retained, and returning posters.';
+  }
   let msg = `In the latest closed UTC week (${latest.week}), ${name} had ${formatInt(total)} distinct posters: ${pct(latest.new)} first-time (${formatInt(latest.new)}), ${pct(latest.retained)} retained (${formatInt(latest.retained)}), and ${pct(latest.returning)} returning (${formatInt(latest.returning)}). ${driver}`;
 
   if (peerData && peerData.coverage?.weeklyPosters?.complete && Array.isArray(peerData.posterCohorts)) {
@@ -729,7 +742,7 @@ function formatCohortTakeaway(primaryData, peerData) {
   return msg;
 }
 
-function renderGrowthCard(chainId, payload) {
+function renderGrowthCard(chainId, payload, alignedWeeks, sharedMaxTotal) {
   const meta = CHAIN_META[chainId] || { name: `Chain ${chainId}`, token: '' };
   if (payload === undefined) {
     return `
@@ -778,17 +791,22 @@ function renderGrowthCard(chainId, payload) {
     `;
   }
 
+  const weeks = alignedWeeks.length ? alignedWeeks : cohorts.map(c => c.week);
+  const byWeek = new Map(cohorts.map(c => [c.week, c]));
   const w = 520;
   const h = 188;
   const pad = { top: 14, right: 12, bottom: 26, left: 38 };
   const innerW = w - pad.left - pad.right;
   const innerH = h - pad.top - pad.bottom;
-  const maxTotal = Math.max(1, ...cohorts.map(c => Number(c.total) || 0));
-  const step = innerW / cohorts.length;
+  const maxTotal = Math.max(1, sharedMaxTotal || 0, ...cohorts.map(c => Number(c.total) || 0));
+  const step = innerW / weeks.length;
   const barW = Math.max(8, Math.min(34, step * 0.62));
 
-  const barsSvg = cohorts
-    .map((c, idx) => {
+  const barsSvg = weeks
+    .map((week, idx) => {
+      const c = byWeek.get(week);
+      const hitRect = `<rect class="growth-hit" data-chain="${esc(chainId)}" data-week="${esc(week)}" x="${(pad.left + idx * step).toFixed(1)}" y="${pad.top}" width="${step.toFixed(1)}" height="${innerH}" fill="transparent" />`;
+      if (!c) return hitRect;
       const x = pad.left + idx * step + (step - barW) / 2;
       const segs = [
         { val: c.retained, color: '#D9A097' },
@@ -809,18 +827,18 @@ function renderGrowthCard(chainId, payload) {
       const outline = c.partial
         ? `<rect x="${x.toFixed(1)}" y="${(pad.top + innerH - totalH).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, totalH).toFixed(1)}" fill="none" stroke="#FFF6E8" stroke-dasharray="3 2" stroke-width="1" />`
         : '';
-      return `${rects}${outline}<rect class="growth-hit" data-chain="${esc(chainId)}" data-idx="${idx}" x="${(pad.left + idx * step).toFixed(1)}" y="${pad.top}" width="${step.toFixed(1)}" height="${innerH}" fill="transparent" />`;
+      return `${rects}${outline}${hitRect}`;
     })
     .join('');
 
-  const firstW = cohorts[0].week + (cohorts[0].partial ? '*' : '');
-  const lastW = cohorts[cohorts.length - 1].week + (cohorts[cohorts.length - 1].partial ? '*' : '');
+  const firstW = weeks[0] + (byWeek.get(weeks[0])?.partial ? '*' : '');
+  const lastW = weeks[weeks.length - 1] + (byWeek.get(weeks[weeks.length - 1])?.partial ? '*' : '');
 
   return `
     <article class="growth-chain-card">
       <div class="growth-chain-head">
         <h3 class="growth-chain-title">${esc(meta.name)} (${esc(chainId)})</h3>
-        <span class="badge">${esc(cohorts.length)} week(s)</span>
+        <span class="badge">${esc(cohorts.length)} week(s) · shared scale</span>
       </div>
       <div class="chart-wrap">
         <svg class="svg-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(meta.name)} weekly poster growth decomposition">
@@ -840,15 +858,26 @@ function renderGrowthCard(chainId, payload) {
 
 function renderGrowth(primaryData, peerData) {
   const pId = Number(primaryData.chainId);
-  const oId = pId === 4217 ? 8453 : 4217;
   const tempoData = pId === 4217 ? primaryData : peerData;
   const baseData = pId === 8453 ? primaryData : peerData;
+
+  const weekSet = new Set();
+  let sharedMaxTotal = 0;
+  for (const payload of [tempoData, baseData]) {
+    if (payload && payload.coverage?.weeklyPosters?.complete && Array.isArray(payload.posterCohorts)) {
+      for (const c of payload.posterCohorts) {
+        weekSet.add(c.week);
+        sharedMaxTotal = Math.max(sharedMaxTotal, Number(c.total) || 0);
+      }
+    }
+  }
+  const alignedWeeks = [...weekSet].sort();
 
   el.growth.innerHTML = `
     <p class="growth-takeaway">${esc(formatCohortTakeaway(primaryData, peerData))}</p>
     <div class="growth-columns">
-      ${renderGrowthCard(4217, tempoData)}
-      ${renderGrowthCard(8453, baseData)}
+      ${renderGrowthCard(4217, tempoData, alignedWeeks, sharedMaxTotal)}
+      ${renderGrowthCard(8453, baseData, alignedWeeks, sharedMaxTotal)}
     </div>
     <div class="chart-legend" style="margin-top:12px;">
       <span class="legend-item"><span class="swatch" style="background:#E74079"></span>New (first-time requester)</span>
@@ -861,12 +890,16 @@ function renderGrowth(primaryData, peerData) {
   const byChain = { 4217: tempoData, 8453: baseData };
   el.growth.querySelectorAll('.growth-hit').forEach(node => {
     const cid = Number(node.dataset.chain);
-    const idx = Number(node.dataset.idx);
+    const week = node.dataset.week;
     const show = () => {
       const payload = byChain[cid];
-      const c = payload?.posterCohorts?.[idx];
       const out = document.getElementById(`growth-readout-${cid}`);
-      if (!c || !out) return;
+      if (!out) return;
+      const c = payload?.posterCohorts?.find(row => row.week === week);
+      if (!c) {
+        out.textContent = `${week} · no posters recorded (empty week omitted)`;
+        return;
+      }
       out.textContent = `${c.week}${c.partial ? ' (partial)' : ''} · total=${c.total} · new=${c.new} · retained=${c.retained} · returning=${c.returning}`;
     };
     node.addEventListener('mouseenter', show);
@@ -1019,7 +1052,7 @@ function wireEvents() {
     }, 1500);
   });
 
-  document.querySelectorAll('.copy-link-btn').forEach(btn => {
+  document.querySelectorAll('.copy-link-btn[data-section]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const ok = await copyDeepLink(btn.dataset.section);
       btn.textContent = ok ? 'Copied' : 'Err';
