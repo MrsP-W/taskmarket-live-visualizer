@@ -1,4 +1,4 @@
-Live URL: PENDING_NETLIFY_DEPLOY
+Live URL: https://taskmarket-visualizer-brk611an.netlify.app
 Repo URL: https://github.com/MrsP-W/taskmarket-live-visualizer
 Stack: Node.js 26, vanilla HTML/CSS/ES modules frontend (zero external runtime dependencies), Netlify Functions + Scheduled Functions + Netlify Blobs
 Endpoints used:
