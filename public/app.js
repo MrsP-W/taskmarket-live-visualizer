@@ -497,9 +497,22 @@ function renderWeeklyPosters(data) {
 
 function renderBreakdowns(data) {
   const b = data.breakdowns || {};
+  const toCountOrNull = v => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
   const renderGroup = (title, items, keyName, accentKey) => {
-    const list = [...(items || [])].sort((x, y) => (Number(y.count) || 0) - (Number(x.count) || 0));
-    const max = Math.max(1, ...list.map(i => Number(i.count) || 0));
+    const list = [...(items || [])].sort((x, y) => {
+      const cx = toCountOrNull(x.count);
+      const cy = toCountOrNull(y.count);
+      if (cx === null && cy === null) return 0;
+      if (cx === null) return 1;
+      if (cy === null) return -1;
+      return cy - cx;
+    });
+    const validCounts = list.map(i => toCountOrNull(i.count)).filter(v => v !== null);
+    const max = Math.max(1, ...validCounts);
     return `
       <div>
         <h3 class="breakdown-group-title">${esc(title)}</h3>
@@ -507,16 +520,17 @@ function renderBreakdowns(data) {
           ${list
             .map(item => {
               const label = item[keyName] ?? 'unknown';
-              const count = Number(item.count) || 0;
-              const width = count === 0 ? 0 : Math.max(3, Math.round((count / max) * 100));
+              const count = toCountOrNull(item.count);
+              const width = count === null || count === 0 ? 0 : Math.max(3, Math.round((count / max) * 100));
               const isAccent = label === accentKey;
+              const countText = count === null ? 'missing' : formatInt(count);
               return `
                 <div class="bar-row">
                   <span class="bar-name mono">${esc(label)}</span>
                   <div class="bar-track">
                     <div class="bar-fill ${isAccent ? 'is-accent' : ''}" style="width:${width}%"></div>
                   </div>
-                  <span class="bar-count">${esc(formatInt(count))}</span>
+                  <span class="bar-count">${esc(countText)}</span>
                 </div>
               `;
             })
@@ -558,9 +572,14 @@ function renderHeatmap(data) {
       const cellsHtml = colKeys
         .map(ck => {
           const rawCell = map.get(`${rk}:${ck}`);
-          const countVal = rawCell ? (rawCell.count === null || rawCell.count === undefined ? null : Number(rawCell.count)) : 0;
+          const countVal =
+            rawCell && rawCell.count !== null && rawCell.count !== undefined && rawCell.count !== ''
+              ? Number(rawCell.count)
+              : null;
           const count = countVal !== null && Number.isFinite(countVal) ? countVal : null;
-          const volRaw = rawCell ? (rawCell.volume ?? null) : '0';
+          const volRaw = rawCell && rawCell.volume !== null && rawCell.volume !== undefined && rawCell.volume !== ''
+            ? rawCell.volume
+            : null;
           const intensity = count === null || count === 0 ? 0 : 0.16 + 0.84 * (count / maxCount);
           const bg = count === null || count === 0 ? '#12100E' : `rgba(231, 64, 121, ${intensity.toFixed(2)})`;
           const countAttr = count === null ? 'missing' : String(count);
