@@ -11,10 +11,12 @@ const state = {
   tsMode: 'activity',
   feedFilter: 'selected',
   data: null,
+  peerData: undefined,
   loading: false,
   error: null,
   requestSeq: 0,
-  abortController: null
+  abortController: null,
+  peerAbortController: null
 };
 
 const el = {
@@ -22,6 +24,7 @@ const el = {
   asOfText: document.getElementById('as-of-text'),
   statusBanner: document.getElementById('status-banner'),
   kpi: document.getElementById('kpi-container'),
+  growth: document.getElementById('growth-container'),
   insights: document.getElementById('insights-container'),
   timeseries: document.getElementById('timeseries-container'),
   weekly: document.getElementById('weekly-container'),
@@ -33,7 +36,9 @@ const el = {
   timeseriesSub: document.getElementById('timeseries-sub'),
   breakdownsSub: document.getElementById('breakdowns-sub'),
   heatmapSub: document.getElementById('heatmap-sub'),
-  shareModal: document.getElementById('share-modal')
+  shareModal: document.getElementById('share-modal'),
+  shareModalImg: document.getElementById('share-modal-img'),
+  shareModalSub: document.getElementById('share-modal-sub')
 };
 
 function esc(value) {
@@ -128,6 +133,7 @@ function renderLoading() {
   el.statusBanner.hidden = true;
   const skel = '<div class="skeleton" aria-hidden="true"></div>';
   el.kpi.innerHTML = skel;
+  el.growth.innerHTML = skel;
   el.insights.innerHTML = skel;
   el.timeseries.innerHTML = skel;
   el.weekly.innerHTML = skel;
@@ -149,6 +155,7 @@ function renderError(message) {
   `;
   const box = `<div class="state-box">Upstream data unavailable (${esc(message)}).</div>`;
   el.kpi.innerHTML = box;
+  el.growth.innerHTML = box;
   el.insights.innerHTML = box;
   el.timeseries.innerHTML = box;
   el.weekly.innerHTML = box;
@@ -686,9 +693,191 @@ function renderMethods(data) {
   `;
 }
 
+function formatCohortTakeaway(primaryData, peerData) {
+  const name = CHAIN_META[Number(primaryData?.chainId)]?.name || `Chain ${primaryData?.chainId}`;
+  const cov = primaryData?.coverage?.weeklyPosters || {};
+  const cohorts = Array.isArray(primaryData?.posterCohorts) ? primaryData.posterCohorts : null;
+  if (!cov.complete || !cohorts) {
+    return `${name} cohort decomposition is waiting for complete weekly poster coverage (${cov.reason || 'cohort data unavailable'}).`;
+  }
+  const closed = cohorts.filter(c => !c.partial);
+  if (!closed.length) {
+    return `${name} has no closed UTC Monday weeks in the selected range yet; the current week is still in progress.`;
+  }
+  const latest = closed[closed.length - 1];
+  const total = latest.total || 0;
+  if (total === 0) {
+    return `In the latest closed UTC week (${latest.week}), ${name} recorded 0 distinct posters.`;
+  }
+  const pct = n => `${Math.round((n / total) * 100)}%`;
+  const driver =
+    latest.new > latest.retained + latest.returning
+      ? 'Driven primarily by first-time posters.'
+      : latest.retained >= latest.returning
+        ? 'Driven primarily by retained repeat posters.'
+        : 'Driven primarily by returning posters from earlier weeks.';
+  let msg = `In the latest closed UTC week (${latest.week}), ${name} had ${formatInt(total)} distinct posters: ${pct(latest.new)} first-time (${formatInt(latest.new)}), ${pct(latest.retained)} retained (${formatInt(latest.retained)}), and ${pct(latest.returning)} returning (${formatInt(latest.returning)}). ${driver}`;
+
+  if (peerData && peerData.coverage?.weeklyPosters?.complete && Array.isArray(peerData.posterCohorts)) {
+    const peerName = CHAIN_META[Number(peerData.chainId)]?.name || `Chain ${peerData.chainId}`;
+    const peerClosed = peerData.posterCohorts.filter(c => !c.partial);
+    const peerLatest = peerClosed[peerClosed.length - 1];
+    if (peerLatest && peerLatest.total > 0) {
+      msg += ` On ${peerName} (${peerLatest.week}), ${formatInt(peerLatest.total)} posters split into ${formatInt(peerLatest.new)} new / ${formatInt(peerLatest.retained)} retained / ${formatInt(peerLatest.returning)} returning.`;
+    }
+  }
+  return msg;
+}
+
+function renderGrowthCard(chainId, payload) {
+  const meta = CHAIN_META[chainId] || { name: `Chain ${chainId}`, token: '' };
+  if (payload === undefined) {
+    return `
+      <article class="growth-chain-card">
+        <div class="growth-chain-head">
+          <h3 class="growth-chain-title">${esc(meta.name)} (${esc(chainId)})</h3>
+          <span class="badge">Loading…</span>
+        </div>
+        <div class="skeleton" style="height:170px" aria-hidden="true"></div>
+      </article>
+    `;
+  }
+  if (!payload) {
+    return `
+      <article class="growth-chain-card">
+        <div class="growth-chain-head">
+          <h3 class="growth-chain-title">${esc(meta.name)} (${esc(chainId)})</h3>
+          <span class="badge">Unavailable</span>
+        </div>
+        <div class="state-box">Snapshot unavailable for ${esc(meta.name)}; no synthetic values shown.</div>
+      </article>
+    `;
+  }
+  const cov = payload.coverage?.weeklyPosters || {};
+  const cohorts = payload.posterCohorts;
+  if (!cov.complete || !Array.isArray(cohorts)) {
+    return `
+      <article class="growth-chain-card">
+        <div class="growth-chain-head">
+          <h3 class="growth-chain-title">${esc(meta.name)} (${esc(chainId)})</h3>
+          <span class="badge">Incomplete</span>
+        </div>
+        <div class="state-box">${esc(cov.reason || 'Weekly poster cohorts unavailable until backfill completes.')}</div>
+      </article>
+    `;
+  }
+  if (!cohorts.length) {
+    return `
+      <article class="growth-chain-card">
+        <div class="growth-chain-head">
+          <h3 class="growth-chain-title">${esc(meta.name)} (${esc(chainId)})</h3>
+          <span class="badge">0 weeks</span>
+        </div>
+        <div class="state-box">0 distinct posters recorded in this window.</div>
+      </article>
+    `;
+  }
+
+  const w = 520;
+  const h = 188;
+  const pad = { top: 14, right: 12, bottom: 26, left: 38 };
+  const innerW = w - pad.left - pad.right;
+  const innerH = h - pad.top - pad.bottom;
+  const maxTotal = Math.max(1, ...cohorts.map(c => Number(c.total) || 0));
+  const step = innerW / cohorts.length;
+  const barW = Math.max(8, Math.min(34, step * 0.62));
+
+  const barsSvg = cohorts
+    .map((c, idx) => {
+      const x = pad.left + idx * step + (step - barW) / 2;
+      const segs = [
+        { val: c.retained, color: '#D9A097' },
+        { val: c.returning, color: '#7A6F64' },
+        { val: c.new, color: '#E74079' }
+      ];
+      let yCursor = pad.top + innerH;
+      const rects = segs
+        .map(seg => {
+          const v = Number(seg.val) || 0;
+          if (v <= 0) return '';
+          const segH = (v / maxTotal) * innerH;
+          yCursor -= segH;
+          return `<rect x="${x.toFixed(1)}" y="${yCursor.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, segH).toFixed(1)}" fill="${seg.color}" />`;
+        })
+        .join('');
+      const totalH = ((Number(c.total) || 0) / maxTotal) * innerH;
+      const outline = c.partial
+        ? `<rect x="${x.toFixed(1)}" y="${(pad.top + innerH - totalH).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, totalH).toFixed(1)}" fill="none" stroke="#FFF6E8" stroke-dasharray="3 2" stroke-width="1" />`
+        : '';
+      return `${rects}${outline}<rect class="growth-hit" data-chain="${esc(chainId)}" data-idx="${idx}" x="${(pad.left + idx * step).toFixed(1)}" y="${pad.top}" width="${step.toFixed(1)}" height="${innerH}" fill="transparent" />`;
+    })
+    .join('');
+
+  const firstW = cohorts[0].week + (cohorts[0].partial ? '*' : '');
+  const lastW = cohorts[cohorts.length - 1].week + (cohorts[cohorts.length - 1].partial ? '*' : '');
+
+  return `
+    <article class="growth-chain-card">
+      <div class="growth-chain-head">
+        <h3 class="growth-chain-title">${esc(meta.name)} (${esc(chainId)})</h3>
+        <span class="badge">${esc(cohorts.length)} week(s)</span>
+      </div>
+      <div class="chart-wrap">
+        <svg class="svg-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(meta.name)} weekly poster growth decomposition">
+          <line x1="${pad.left}" y1="${pad.top + innerH}" x2="${w - pad.right}" y2="${pad.top + innerH}" stroke="#453E37" />
+          <line x1="${pad.left}" y1="${pad.top}" x2="${w - pad.right}" y2="${pad.top}" stroke="#453E37" stroke-dasharray="3 3" />
+          <text x="${pad.left - 6}" y="${pad.top + 4}" text-anchor="end" fill="#B0A79D" font-size="10" font-family="Departure Mono, monospace">${esc(maxTotal)}</text>
+          <text x="${pad.left - 6}" y="${pad.top + innerH}" text-anchor="end" fill="#B0A79D" font-size="10" font-family="Departure Mono, monospace">0</text>
+          ${barsSvg}
+          <text x="${pad.left}" y="${h - 6}" fill="#B0A79D" font-size="10" font-family="Departure Mono, monospace">${esc(firstW)}</text>
+          <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" fill="#B0A79D" font-size="10" font-family="Departure Mono, monospace">${esc(lastW)}</text>
+        </svg>
+      </div>
+      <div id="growth-readout-${esc(chainId)}" class="chart-readout">Tap or hover a week bar to inspect cohort counts.</div>
+    </article>
+  `;
+}
+
+function renderGrowth(primaryData, peerData) {
+  const pId = Number(primaryData.chainId);
+  const oId = pId === 4217 ? 8453 : 4217;
+  const tempoData = pId === 4217 ? primaryData : peerData;
+  const baseData = pId === 8453 ? primaryData : peerData;
+
+  el.growth.innerHTML = `
+    <p class="growth-takeaway">${esc(formatCohortTakeaway(primaryData, peerData))}</p>
+    <div class="growth-columns">
+      ${renderGrowthCard(4217, tempoData)}
+      ${renderGrowthCard(8453, baseData)}
+    </div>
+    <div class="chart-legend" style="margin-top:12px;">
+      <span class="legend-item"><span class="swatch" style="background:#E74079"></span>New (first-time requester)</span>
+      <span class="legend-item"><span class="swatch" style="background:#D9A097"></span>Retained (active prior week)</span>
+      <span class="legend-item"><span class="swatch" style="background:#7A6F64"></span>Returning (active earlier, skipped prior week)</span>
+      <span class="legend-item"><span class="swatch" style="border:1px dashed #FFF6E8;background:transparent"></span>* Current UTC week (partial)</span>
+    </div>
+  `;
+
+  const byChain = { 4217: tempoData, 8453: baseData };
+  el.growth.querySelectorAll('.growth-hit').forEach(node => {
+    const cid = Number(node.dataset.chain);
+    const idx = Number(node.dataset.idx);
+    const show = () => {
+      const payload = byChain[cid];
+      const c = payload?.posterCohorts?.[idx];
+      const out = document.getElementById(`growth-readout-${cid}`);
+      if (!c || !out) return;
+      out.textContent = `${c.week}${c.partial ? ' (partial)' : ''} · total=${c.total} · new=${c.new} · retained=${c.retained} · returning=${c.returning}`;
+    };
+    node.addEventListener('mouseenter', show);
+    node.addEventListener('click', show);
+  });
+}
+
 function renderAll(data) {
   renderHeaderMeta(data);
   renderKPIs(data);
+  renderGrowth(data, state.peerData);
   renderInsights(data);
   renderTimeSeries(data);
   renderWeeklyPosters(data);
@@ -698,14 +887,40 @@ function renderAll(data) {
   renderMethods(data);
 }
 
+async function loadPeerChain(seq, primaryData) {
+  const peerChain = String(primaryData.chainId) === '4217' ? '8453' : '4217';
+  const controller = new AbortController();
+  state.peerAbortController = controller;
+  try {
+    const res = await fetch(
+      `/api/dashboard?chainId=${encodeURIComponent(peerChain)}&range=${encodeURIComponent(state.range)}`,
+      { signal: controller.signal }
+    );
+    const body = await res.json().catch(() => null);
+    if (seq !== state.requestSeq) return;
+    state.peerData = res.ok && body ? body : null;
+  } catch (err) {
+    if (err?.name === 'AbortError' || seq !== state.requestSeq) return;
+    state.peerData = null;
+  }
+  if (seq === state.requestSeq && state.data) {
+    renderGrowth(state.data, state.peerData);
+  }
+}
+
 async function loadDashboard() {
   const seq = ++state.requestSeq;
   if (state.abortController) {
     state.abortController.abort();
   }
+  if (state.peerAbortController) {
+    state.peerAbortController.abort();
+    state.peerAbortController = null;
+  }
   const controller = new AbortController();
   state.abortController = controller;
   state.data = null;
+  state.peerData = undefined;
   state.loading = true;
   state.error = null;
   renderLoading();
@@ -721,6 +936,7 @@ async function loadDashboard() {
     }
     state.data = body;
     renderAll(body);
+    loadPeerChain(seq, body);
   } catch (err) {
     if (err?.name === 'AbortError' || seq !== state.requestSeq) return;
     state.error = err.message || 'Unknown error';
@@ -814,9 +1030,18 @@ function wireEvents() {
   });
 
   const openShare = document.getElementById('open-share-btn');
+  const openGrowthShare = document.getElementById('open-growth-share-btn');
   const closeShare = document.getElementById('close-share-btn');
-  openShare.addEventListener('click', () => {
+  const showShareModal = (imgSrc, subHtml) => {
+    el.shareModalImg.src = imgSrc;
+    el.shareModalSub.innerHTML = subHtml;
     el.shareModal.hidden = false;
+  };
+  openShare.addEventListener('click', () => {
+    showShareModal('/share-og.png', 'Configured via <code>og:image</code> and <code>twitter:image</code> at <code>/share-og.png</code>.');
+  });
+  openGrowthShare.addEventListener('click', () => {
+    showShareModal('/share-growth.png', 'Poster Growth Decomposition share card (<code>/share-growth.png</code>).');
   });
   closeShare.addEventListener('click', () => {
     el.shareModal.hidden = true;

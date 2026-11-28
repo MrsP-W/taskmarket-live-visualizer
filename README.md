@@ -1,13 +1,46 @@
-# Local Taskmarket dashboard
+# Taskmarket Live Market Visualizer (`TSK-BRK611AN`)
 
-Requires Node.js 26. Run `node server.mjs` and open `http://127.0.0.1:3000/`. The server binds loopback only; set `PORT` to change its port. No dependency installation is needed. The independent `public/` frontend is supplied separately. Run `node --test` for fixtures.
+A read-only, mobile-first public dashboard for Taskmarket across **Tempo (`4217` · OUSD)** and **Base (`8453` · USDC)**.
 
-`GET /api/dashboard?chainId=4217&range=30d` accepts chain 4217 (Tempo) or 8453 (Base), range `7d`, `30d`, `90d`, or `all`. Upstream data is read-only. Official endpoint scopes vary: chain filtering is not verified for breakdowns, time series or heatmap; activity-feed has been observed to contain both chains, so inspect each item's chainId. Stats include fields with potentially different scopes. Preserve raw integer token amounts and use the token only when the amount's chain is established. Each response includes `asOf` and `coverage`.
+- **Live HTTPS URL**: https://taskmarket-visualizer-brk611an.netlify.app/
+- **Public Repository**: https://github.com/MrsP-W/taskmarket-live-visualizer
+- **License**: MIT ([LICENSE](./LICENSE))
 
-Weekly poster counts use distinct lowercase requester addresses, grouping by UTC Monday. Finite ranges extend back to the preceding Monday and the current week is partial; empty weeks are omitted. Pagination stops only after crossing that boundary or reaching the end. Incomplete or invalid pagination produces no weekly counts and a reason instead of invented zeroes. Completeness depends on the upstream cursor ordering and data availability.
+## Architecture & Refresh Cadence
 
-Successful dashboard responses are cached in memory for at least 60 seconds with concurrent requests coalesced. If refresh fails, a prior result up to one hour old is returned with `coverage.cache.stale=true` and the failure reason; otherwise the server returns HTTP 502. Stop the server with Ctrl-C. No deployment or buyer submission is performed.
+- **Frontend (`public/`)**: Zero-dependency vanilla HTML/CSS/ES modules following the Taskmarket brand kit (self-hosted fonts and marks, strict CSP, no wallet connection, no third-party tracking or third-party logos).
+- **Serverless Snapshot Engine (`netlify/functions/`, `lib/`)**:
+  - `netlify/functions/refresh-scheduled.mjs` runs every **30 minutes** (`*/30 * * * *`) via Netlify Scheduled Functions.
+  - Upstreams are fetched server-side for both chains (`4217` and `8453`) across all four ranges (`7d`, `30d`, `90d`, `all`) and persisted into **Netlify Blobs** (`taskmarket-snapshots`).
+  - Weekly distinct posters (`weeklyPosters`) and cohort growth decomposition (`posterCohorts`: `new`, `retained`, `returning` per UTC Monday week) are backfilled incrementally across runs with a persisted cursor and newest-task watermark so refreshes finish well within Netlify's 30-second execution limit.
+- **API Endpoint (`netlify/functions/dashboard.mjs`)**:
+  - `GET /api/dashboard?chainId=4217|8453&range=7d|30d|90d|all` reads the latest persisted snapshot from Netlify Blobs and serves it with `Cache-Control: public, max-age=60`.
+  - If a refresh fails, stale snapshots up to 1 hour old are served with `coverage.cache.stale = true` and `coverage.cache.reason`; older or missing snapshots return HTTP `503` instead of invented values.
 
-## Verification receipt
+## Upstream Endpoints Used
 
-On 2026-11-28 12:53:34–35 Taipei, a temporary loopback server returned HTTP 200 for `7d` on both chains. The five market stats (`registeredWorkers`, `activeWorkers7d`, `activeAgents7d`, `openTasks`, `paidWorkers`) matched simultaneous official reads: 4217 = `149099, 546, 514, 74, 203`; 8453 = `149099, 546, 514, 74, 478`. The local server was closed after the test. These are snapshots, not claims that all five fields are chain-specific. Weekly traversal used 14 pages and 1 page respectively; current weeks remain partial. A one-millisecond cursor overlap returned the previous boundary record in a live probe; overlap and ID deduplication reduce timestamp-boundary loss, but source completeness still depends on upstream pagination semantics and ordering. Tests: `node --test data.test.mjs` passed 6/6. The `all` upstream time-series and heatmap endpoints each returned HTTP 200, but complete live end-to-end traversal for every range was not exercised.
+- `https://api.taskmarket.dev/api/market/stats`
+- `https://api.taskmarket.dev/api/stats/breakdowns`
+- `https://api.taskmarket.dev/api/stats/platform-time-series`
+- `https://api.taskmarket.dev/api/stats/activity-heatmap`
+- `https://api.taskmarket.dev/api/stats/activity-feed`
+- `https://api.taskmarket.dev/api/tasks`
+
+Each response includes `asOf` and `coverage` explaining endpoint scopes (including unverified chain filtering on upstream aggregates and mixed-chain `activityFeed` items). Raw 6-decimal integer token amounts are preserved with `BigInt` formatting, and token symbols (`OUSD` / `USDC`) are applied only when the amount's chain is established.
+
+## One-Command Deploy
+
+Requires Node.js 26+ and a linked Netlify site (`npx netlify-cli login && npx netlify-cli link`):
+
+```bash
+npm install && npx netlify-cli deploy --prod --dir=public --functions=netlify/functions
+```
+
+## Local Development & Tests
+
+```bash
+npm test      # Runs 25 offline unit tests (node --test)
+npm start     # Starts local server on http://127.0.0.1:3000/ (set PORT to override)
+```
+
+No buyer submission, login, or wallet connection is performed by this application.

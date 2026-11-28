@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <style>
+      @font-face {
+        font-family: "Instrument Serif";
+        src: url("/assets/fonts/InstrumentSerif-Regular.ttf") format("truetype");
+        font-weight: 400;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "Instrument Serif";
+        src: url("/assets/fonts/InstrumentSerif-Italic.ttf") format("truetype");
+        font-weight: 400;
+        font-style: italic;
+      }
+      @font-face {
+        font-family: "Inter Tight";
+        src: url("/assets/fonts/InterTight-Variable.ttf") format("truetype");
+        font-weight: 100 900;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "Departure Mono";
+        src: url("/assets/fonts/DepartureMono-Regular.woff2") format("woff2");
+        font-weight: 400;
+        font-style: normal;
+      }
+    </style>
+    <radialGradient id="maroonGlow" cx="14%" cy="10%" r="65%">
+      <stop offset="0%" stop-color="#3A1420" stop-opacity="0.95" />
+      <stop offset="70%" stop-color="#12100E" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#12100E" />
+  <rect width="1200" height="630" fill="url(#maroonGlow)" />
+
+  <image href="/assets/brand/taskmarket-lockup.png" x="72" y="72" width="380" height="69" />
+  <text x="1128" y="114" text-anchor="end" fill="#B0A79D" font-family="Departure Mono, monospace" font-size="22">taskmarket.dev</text>
+
+  <text x="72" y="285" fill="#EFE9E2" font-family="Instrument Serif, Georgia, serif" font-size="88">
+    Where poster <tspan fill="#E74079" font-style="italic">growth</tspan> comes from.
+  </text>
+  <text x="72" y="342" fill="#B0A79D" font-family="Inter Tight, sans-serif" font-weight="500" font-size="26">
+    Weekly distinct requesters across Tempo (4217) &amp; Base (8453), decomposed by cohort
+  </text>
+
+  <g transform="translate(72, 412)">
+    <rect x="0" y="0" width="340" height="136" rx="12" fill="#221E1A" stroke="#453E37" stroke-width="1.5" />
+    <rect x="22" y="26" width="12" height="12" rx="2" fill="#E74079" />
+    <text x="44" y="37" fill="#D9A097" font-family="Departure Mono, monospace" font-size="14">FIRST-TIME COHORT</text>
+    <text x="22" y="78" fill="#FFF6E8" font-family="Inter Tight, sans-serif" font-weight="600" font-size="24">New Posters</text>
+    <text x="22" y="110" fill="#B0A79D" font-family="Inter Tight, sans-serif" font-size="15">First observed UTC week</text>
+
+    <rect x="358" y="0" width="340" height="136" rx="12" fill="#221E1A" stroke="#453E37" stroke-width="1.5" />
+    <rect x="380" y="26" width="12" height="12" rx="2" fill="#D9A097" />
+    <text x="402" y="37" fill="#D9A097" font-family="Departure Mono, monospace" font-size="14">CONSECUTIVE WEEK</text>
+    <text x="380" y="78" fill="#FFF6E8" font-family="Inter Tight, sans-serif" font-weight="600" font-size="24">Retained Posters</text>
+    <text x="380" y="110" fill="#B0A79D" font-family="Inter Tight, sans-serif" font-size="15">Active in prior UTC week</text>
+
+    <rect x="716" y="0" width="340" height="136" rx="12" fill="#221E1A" stroke="#453E37" stroke-width="1.5" />
+    <rect x="738" y="26" width="12" height="12" rx="2" fill="#7A6F64" />
+    <text x="760" y="37" fill="#D9A097" font-family="Departure Mono, monospace" font-size="14">REACTIVATED COHORT</text>
+    <text x="738" y="78" fill="#FFF6E8" font-family="Inter Tight, sans-serif" font-weight="600" font-size="24">Returning Posters</text>
+    <text x="738" y="110" fill="#B0A79D" font-family="Inter Tight, sans-serif" font-size="15">Skipped prior week, came back</text>
+  </g>
+</svg>

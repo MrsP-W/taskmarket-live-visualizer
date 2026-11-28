@@ -19,7 +19,7 @@ export function mondayUTC(date) {
   return midnight - ((date.getUTCDay() + 6) % 7) * DAY;
 }
 
-export function countWeekly(tasks, start, end) {
+function requesterWeeks(tasks, start, end) {
   const weeks = new Map();
   for (const task of tasks) {
     const created = Date.parse(task.createdAt);
@@ -31,7 +31,36 @@ export function countWeekly(tasks, start, end) {
     if (!weeks.has(week)) weeks.set(week, new Set());
     weeks.get(week).add(task.requester.toLowerCase());
   }
-  return [...weeks].sort(([a], [b]) => a.localeCompare(b)).map(([week, ids]) => ({ week, count: ids.size }));
+  return weeks;
+}
+
+export function countWeekly(tasks, start, end) {
+  return [...requesterWeeks(tasks, start, end)].sort(([a], [b]) => a.localeCompare(b))
+    .map(([week, ids]) => ({ week, count: ids.size }));
+}
+
+export function summarizePosterWeeks(weekEntries, start, end) {
+  const currentMonday = mondayUTC(new Date(end));
+  const lastSeen = new Map();
+  const posterCohorts = [];
+  for (const [week, requesters] of [...weekEntries].sort(([a], [b]) => a.localeCompare(b))) {
+    const monday = Date.parse(week);
+    if (monday > currentMonday) break;
+    const priorMonday = monday - 7 * DAY;
+    const row = { week, total: 0, new: 0, retained: 0, returning: 0, partial: monday === currentMonday };
+    for (const requester of requesters) {
+      const id = requester.toLowerCase();
+      const lastMonday = lastSeen.get(id);
+      if (lastMonday === monday) continue;
+      if (lastMonday === undefined) row.new++;
+      else if (lastMonday === priorMonday) row.retained++;
+      else row.returning++;
+      lastSeen.set(id, monday);
+      row.total++;
+    }
+    if (monday >= start && row.total > 0) posterCohorts.push(row);
+  }
+  return { weeklyPosters: posterCohorts.map(({ week, total }) => ({ week, count: total })), posterCohorts };
 }
 
 export async function requestJSON(path, params, fetcher = fetch, signal = AbortSignal.timeout(12000)) {
@@ -77,12 +106,14 @@ export async function weeklyFromAPI(chainId, range, asOf, get = requestJSON) {
       boundaryIds = page.tasks.filter(task => Date.parse(task.createdAt) === boundary).map(task => task.id);
       cursors.add(overlap); cursor = overlap;
     }
+    const rows = summarizePosterWeeks(requesterWeeks(seen.values(), -Infinity, end), start, end);
+    const from = Number.isFinite(start) ? new Date(start).toISOString() : (Number.isFinite(oldest) ? new Date(mondayUTC(new Date(oldest))).toISOString() : null);
     return {
-      weeklyPosters: countWeekly([...seen.values()], start, end),
-      coverage: { complete: true, from: Number.isFinite(start) ? new Date(start).toISOString() : (Number.isFinite(oldest) ? new Date(mondayUTC(new Date(oldest))).toISOString() : null), to: asOf, pages, reachedEnd, currentWeekPartial: true, note: 'Counts distinct lowercase requester addresses per UTC Monday week. Current week is in progress; empty weeks are omitted. Pages overlap the timestamp boundary and deduplicate IDs; completeness still depends on upstream cursor semantics, ordering and source availability.' }
+      ...rows,
+      coverage: { complete: true, from, to: asOf, pages, reachedEnd, currentWeekPartial: true, note: 'Counts distinct lowercase requester addresses per UTC Monday week. Cohorts use all scanned weeks before range filtering. If the scan stops at the range boundary, new means first observed in the scanned pages. Current week is in progress; empty weeks are omitted. Pages overlap the timestamp boundary and deduplicate IDs; completeness still depends on upstream cursor semantics, ordering and source availability.' }
     };
   } catch (error) {
-    return { weeklyPosters: [], coverage: { complete: false, from: null, requestedFrom: Number.isFinite(start) ? new Date(start).toISOString() : null, oldestObserved: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null, to: asOf, pages, reachedEnd: false, currentWeekPartial: true, reason: `Weekly posters unavailable: ${error.message}`, note: 'No partial weekly counts are shown.' } };
+    return { weeklyPosters: [], posterCohorts: [], coverage: { complete: false, from: null, requestedFrom: Number.isFinite(start) ? new Date(start).toISOString() : null, oldestObserved: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null, to: asOf, pages, reachedEnd: false, currentWeekPartial: true, reason: `Weekly posters unavailable: ${error.message}`, note: 'Counts and cohorts are withheld until the scan covers the requested range.' } };
   }
 }
 
@@ -98,7 +129,7 @@ export async function buildDashboard(chainId, range, options = {}) {
     get('stats/activity-feed', { ...shared, limit: 20 }), getWeekly(chainId, range, asOf, get)
   ]);
   if (!stats || Array.isArray(stats) || typeof stats !== 'object' || !Array.isArray(breakdowns?.status) || !Array.isArray(breakdowns?.mode) || !Array.isArray(breakdowns?.actorType) || !Array.isArray(timeSeries) || !Array.isArray(heatmap?.cells) || !Array.isArray(heatmap?.rowKeys) || !Array.isArray(heatmap?.colKeys) || !Array.isArray(activityFeed?.items)) throw new Error('Unexpected upstream response shape');
-  return { chainId, range, asOf, stats, breakdowns, timeSeries, heatmap, activityFeed, weeklyPosters: weekly.weeklyPosters,
+  return { chainId, range, asOf, stats, breakdowns, timeSeries, heatmap, activityFeed, weeklyPosters: weekly.weeklyPosters, posterCohorts: weekly.posterCohorts,
     coverage: { weeklyPosters: weekly.coverage, upstream: { stats: 'Official market stats; some fields may be global.', breakdowns: 'Official response: chain filtering not verified; values may be global.', timeSeries: 'Official response: chain filtering not verified; values may be global.', heatmap: 'Official response: chain filtering not verified; values may be global.', activityFeed: 'Official response may include both chains; inspect each item chainId.', range: 'Range is sent to time series and heatmap; other official endpoint scopes vary.' }, token: { symbol: chainId === 4217 ? 'OUSD' : 'USDC', decimals: 6, note: 'Chain token mapping; only apply to amounts confirmed to belong to that chain.' }, cache: { stale: false, maxAgeSeconds: 60, staleLimitSeconds: 3600 } } };
 }
 

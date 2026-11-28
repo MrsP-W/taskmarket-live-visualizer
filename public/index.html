@@ -112,6 +112,24 @@
           </div>
         </section>
 
+        <section id="view-growth" class="panel span-12" aria-labelledby="heading-growth">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-growth" class="panel-title">Where Poster Growth Comes From</h2>
+              <p id="growth-sub" class="panel-sub">
+                Closed UTC Monday weeks decomposed into first-time, retained, and returning requesters across Tempo and Base.
+              </p>
+            </div>
+            <div class="panel-tools">
+              <button type="button" id="open-growth-share-btn" class="copy-link-btn">Share card</button>
+              <button type="button" class="copy-link-btn" data-section="growth">Link</button>
+            </div>
+          </div>
+          <div id="growth-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
         <section id="view-insights" class="panel span-12" aria-labelledby="heading-insights">
           <div class="panel-head">
             <div>
@@ -267,11 +285,11 @@
         <div class="panel-head" style="margin-bottom: 0;">
           <div>
             <h2 id="share-modal-title" class="panel-title">Share Image (1200×630 PNG)</h2>
-            <p class="panel-sub">Configured via <code>og:image</code> and <code>twitter:image</code> at <code>/share-og.png</code>.</p>
+            <p id="share-modal-sub" class="panel-sub">Configured via <code>og:image</code> and <code>twitter:image</code> at <code>/share-og.png</code>.</p>
           </div>
           <button type="button" id="close-share-btn" class="ghost-btn">Close</button>
         </div>
-        <img class="modal-img" src="/share-og.png" alt="Taskmarket Live Market Visualizer share preview" width="1200" height="630" />
+        <img id="share-modal-img" class="modal-img" src="/share-og.png" alt="Taskmarket Live Market Visualizer share preview" width="1200" height="630" />
       </div>
     </div>
 

@@ -67,6 +67,7 @@ test('cold restarts resume bounded backfill, verify new heads and reconnect to t
   const pending = await f.snapshot(4217);
   assert.equal(pending.coverage.weeklyPosters.complete, false);
   assert.deepEqual(pending.weeklyPosters, []);
+  assert.deepEqual(pending.posterCohorts, []);
   assert.match(pending.coverage.weeklyPosters.reason, /progress/);
   assert.equal((await f.state()).backfillCursor, '2026-11-20T00:00:00.001Z');
   assert.equal((await f.state()).backfillComplete, false);
@@ -110,13 +111,67 @@ test('four ranges share chain-level requests; complete empty source is distinct 
     }
     for (const range of ranges) {
       const snapshot = await f.snapshot(chain, range);
-      assert.deepEqual(Object.keys(snapshot), ['chainId','range','asOf','stats','breakdowns','timeSeries','heatmap','activityFeed','weeklyPosters','coverage']);
+      assert.deepEqual(Object.keys(snapshot), ['chainId','range','asOf','stats','breakdowns','timeSeries','heatmap','activityFeed','weeklyPosters','posterCohorts','coverage']);
       assert.equal(snapshot.stats.rewardAmount, '12345678909876543210');
       assert.equal(snapshot.coverage.weeklyPosters.complete, true);
       assert.deepEqual(snapshot.weeklyPosters, []);
+      assert.deepEqual(snapshot.posterCohorts, []);
       assert.equal(snapshot.timeSeries[0].bucket, range);
     }
   }
+});
+
+test('weeklyResult classifies against earlier UTC calendar weeks before filtering any range', () => {
+  const asOf = '2026-11-23T00:00:00.000Z';
+  const result = { state: { weeks: {
+    '2026-11-23': ['0xAlice', '0xBob', '0xBOB', '0xFirst'],
+    '2026-10-26': ['0xBob'], '2026-11-16': ['0xALICE'], '2026-11-09': ['0xBOB', '0xAlice']
+  } }, complete: true, reachedEnd: true, pages: 3 };
+  const expected = [
+    { week: '2026-10-26', total: 1, new: 1, retained: 0, returning: 0, partial: false },
+    { week: '2026-11-09', total: 2, new: 1, retained: 0, returning: 1, partial: false },
+    { week: '2026-11-16', total: 1, new: 0, retained: 1, returning: 0, partial: false },
+    { week: '2026-11-23', total: 3, new: 1, retained: 1, returning: 1, partial: true }
+  ];
+  for (const range of ranges) {
+    const { weeklyPosters, posterCohorts, coverage } = weeklyResult(result, range, asOf);
+    assert.deepEqual(posterCohorts, range === '7d' ? expected.slice(-2) : expected);
+    assert.deepEqual(weeklyPosters, posterCohorts.map(({ week, total }) => ({ week, count: total })));
+    assert.ok(posterCohorts.every(row => row.new + row.retained + row.returning === row.total));
+    assert.match(coverage.note, /full verified history/i);
+  }
+  const later = weeklyResult(result, 'all', '2026-11-30T00:00:00.000Z');
+  assert.ok(later.posterCohorts.every(row => !row.partial));
+});
+
+test('snapshot API preserves legacy totals through stale fallback and serves cohorts after refresh', async () => {
+  const f = fixture([task('now', '2026-11-25', '0xALICE'), task('before', '2026-11-17', '0xalice')]);
+  const route = () => dashboardResponse(new Request('http://test/api/dashboard?range=all'), () => f.store, f.clock);
+  await f.run();
+  const fresh = await (await route()).json();
+  assert.deepEqual(fresh.posterCohorts, [
+    { week: '2026-11-16', total: 1, new: 1, retained: 0, returning: 0, partial: false },
+    { week: '2026-11-23', total: 1, new: 0, retained: 1, returning: 0, partial: true }
+  ]);
+  delete f.store.records.get(key(4217)).data.posterCohorts;
+  const old = await route();
+  assert.equal(old.status, 200);
+  const legacy = await old.json();
+  assert.equal(Object.hasOwn(legacy, 'posterCohorts'), false);
+  assert.deepEqual(legacy.weeklyPosters, fresh.weeklyPosters);
+  f.tick(1000);
+  f.source((path, params) => path === 'tasks' && params.chainId === '4217' ? new Response(null, { status: 503 }) : undefined);
+  await f.run();
+  const stale = await (await route()).json();
+  assert.equal(stale.coverage.cache.stale, true);
+  assert.equal(stale.asOf, legacy.asOf);
+  assert.equal(Object.hasOwn(stale, 'posterCohorts'), false);
+  assert.deepEqual(stale.weeklyPosters, legacy.weeklyPosters);
+  f.source(() => undefined);
+  await f.run();
+  const upgraded = await (await route()).json();
+  assert.equal(upgraded.coverage.cache.stale, false);
+  assert.deepEqual(upgraded.posterCohorts, fresh.posterCohorts);
 });
 
 test('refresh error preserves only affected snapshots and their original timestamp', async () => {
@@ -160,6 +215,7 @@ test('malformed, out-of-order, repeated cursor and lost/changed boundary produce
     const result = await advanceWeekly(emptyState(), { chainId: 4217, asOf, get: () => pages.shift(), pageLimit: 10 });
     const output = weeklyResult(result, 'all', asOf);
     assert.deepEqual(output.weeklyPosters, []);
+    assert.deepEqual(output.posterCohorts, []);
     assert.equal(output.coverage.complete, false);
     assert.match(output.coverage.reason, error);
   }
@@ -310,6 +366,14 @@ test('damaged snapshot cannot produce HTTP 200 or prevent other ranges from refr
   assert.equal((await route()).status, 200);
   const repaired = f.store.records.get(key(4217)).data;
   repaired.weeklyPosters = [{ week: '2026-11-23', count: 1 }];
+  const valid = { week: '2026-11-23', total: 1, new: 1, retained: 0, returning: 0, partial: true };
+  for (const invalid of [[], null, [{ ...valid, total: 2 }], [{ ...valid, new: 0 }], [{ ...valid, partial: false }],
+    [{ ...valid, new: 2, retained: -1 }], [{ ...valid, requester: '0xAlice' }]]) {
+    repaired.posterCohorts = invalid;
+    assert.equal((await route()).status, 503);
+  }
+  repaired.posterCohorts = [valid];
+  assert.equal((await route()).status, 200);
   repaired.coverage.weeklyPosters.complete = false;
   assert.equal((await route()).status, 503);
 });
