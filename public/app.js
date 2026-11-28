@@ -779,7 +779,7 @@ function renderGrowthCard(chainId, payload, alignedWeeks, sharedMaxTotal) {
       </article>
     `;
   }
-  if (!cohorts.length) {
+  if (!cohorts.length && !alignedWeeks.length) {
     return `
       <article class="growth-chain-card">
         <div class="growth-chain-head">
