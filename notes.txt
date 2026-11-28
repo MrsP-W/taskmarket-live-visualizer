@@ -1,0 +1,16 @@
+Live URL: PENDING_NETLIFY_DEPLOY
+Repo URL: https://github.com/MrsP-W/taskmarket-live-visualizer
+Stack: Node.js 26, vanilla HTML/CSS/ES modules frontend (zero external runtime dependencies), Netlify Functions + Scheduled Functions + Netlify Blobs
+Endpoints used:
+- https://api.taskmarket.dev/api/market/stats
+- https://api.taskmarket.dev/api/stats/breakdowns
+- https://api.taskmarket.dev/api/stats/platform-time-series
+- https://api.taskmarket.dev/api/stats/activity-heatmap
+- https://api.taskmarket.dev/api/stats/activity-feed
+- https://api.taskmarket.dev/api/tasks
+Refresh mechanism & cadence:
+- Netlify Scheduled Function (netlify/functions/refresh-scheduled.mjs) runs every 30 minutes (*/30 * * * *) and writes pre-computed snapshots for Tempo (4217) and Base (8453) across 7d, 30d, 90d, and all into Netlify Blobs (store: taskmarket-snapshots).
+- Weekly distinct posters are backfilled incrementally across runs using a persisted cursor and newest-task watermark so refreshes complete within Netlify's 30s execution limit.
+- GET /api/dashboard reads the latest snapshot from Netlify Blobs and responds with Cache-Control: public, max-age=60.
+Deploy command:
+- npm install && npx netlify-cli deploy --prod --dir=public --functions=netlify/functions

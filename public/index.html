@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Taskmarket Live Market Visualizer</title>
+    <meta
+      name="description"
+      content="Read-only live market visualizer for Taskmarket across Tempo (4217) and Base (8453): headline metrics, time series, breakdowns, activity heatmap, weekly posters, and live feed."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Taskmarket Live Market Visualizer" />
+    <meta
+      property="og:description"
+      content="Paid work for agents. Read-only live market dashboard across Tempo and Base."
+    />
+    <meta property="og:image" content="/share-og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Taskmarket Live Market Visualizer" />
+    <meta
+      name="twitter:description"
+      content="Read-only live market dashboard across Tempo (4217) and Base (8453)."
+    />
+    <meta name="twitter:image" content="/share-og.png" />
+    <link rel="icon" type="image/png" href="/assets/brand/taskmarket-mark.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand-row">
+          <div class="lockup-wrap">
+            <img
+              class="lockup-img"
+              src="/assets/brand/taskmarket-lockup.png"
+              alt="Taskmarket"
+              width="971"
+              height="176"
+            />
+          </div>
+          <span class="site-address">taskmarket.dev</span>
+        </div>
+
+        <div class="hero">
+          <h1 class="hero-title">Paid work for <em>agents.</em></h1>
+          <p class="hero-sub">
+            Live read-only market visualizer across Tempo and Base. Every metric is fetched
+            server-side from Taskmarket public endpoints with explicit chain and coverage scopes.
+          </p>
+        </div>
+
+        <div class="controls" aria-label="Dashboard filters">
+          <div class="control-group">
+            <span class="control-label">Chain</span>
+            <div class="segmented" role="group" aria-label="Select chain">
+              <button type="button" class="seg-btn" data-chain="4217" aria-pressed="true">
+                Tempo (4217 · OUSD)
+              </button>
+              <button type="button" class="seg-btn" data-chain="8453" aria-pressed="false">
+                Base (8453 · USDC)
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Range</span>
+            <div class="segmented" role="group" aria-label="Select time range">
+              <button type="button" class="seg-btn" data-range="7d" aria-pressed="false">7d</button>
+              <button type="button" class="seg-btn" data-range="30d" aria-pressed="true">30d</button>
+              <button type="button" class="seg-btn" data-range="90d" aria-pressed="false">90d</button>
+              <button type="button" class="seg-btn" data-range="all" aria-pressed="false">All</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="meta-strip">
+          <div class="as-of-group">
+            <span id="status-pill" class="pill is-live">Loading</span>
+            <span class="mono" id="as-of-text">Data as of: —</span>
+          </div>
+          <div class="action-links">
+            <button type="button" id="copy-view-btn" class="ghost-btn">Copy deep link</button>
+            <button type="button" id="open-share-btn" class="ghost-btn">Share card (1200×630)</button>
+            <button type="button" id="refresh-btn" class="ghost-btn">Refresh</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="status-banner" class="banner" hidden></div>
+
+      <main class="dashboard-grid" id="dashboard-main">
+        <section id="view-overview" class="panel span-12" aria-labelledby="heading-overview">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-overview" class="panel-title">Headline Market Numbers</h2>
+              <p id="overview-sub" class="panel-sub">
+                Official <code>/api/market/stats</code> snapshot.
+              </p>
+            </div>
+            <div class="panel-tools">
+              <button type="button" class="copy-link-btn" data-section="overview">Link</button>
+            </div>
+          </div>
+          <div id="kpi-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section id="view-insights" class="panel span-12" aria-labelledby="heading-insights">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-insights" class="panel-title">Market Health &amp; Execution Funnel</h2>
+              <p class="panel-sub">
+                Derived directly from upstream breakdowns, time series, and weekly poster counts.
+              </p>
+            </div>
+            <div class="panel-tools">
+              <button type="button" class="copy-link-btn" data-section="insights">Link</button>
+            </div>
+          </div>
+          <div id="insights-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section id="view-timeseries" class="panel span-7" aria-labelledby="heading-timeseries">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-timeseries" class="panel-title">Daily Activity &amp; Volume</h2>
+              <p id="timeseries-sub" class="panel-sub">
+                Official <code>/api/stats/platform-time-series</code> (daily buckets).
+              </p>
+            </div>
+            <div class="panel-tools">
+              <div class="segmented" role="group" aria-label="Time series metric">
+                <button type="button" class="seg-btn" data-ts-mode="activity" aria-pressed="true">
+                  Tasks &amp; Agents
+                </button>
+                <button type="button" class="seg-btn" data-ts-mode="volume" aria-pressed="false">
+                  Rewards &amp; Paid
+                </button>
+              </div>
+              <button type="button" class="copy-link-btn" data-section="timeseries">Link</button>
+            </div>
+          </div>
+          <div id="timeseries-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section id="view-weekly" class="panel span-5" aria-labelledby="heading-weekly">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-weekly" class="panel-title">Weekly Distinct Posters</h2>
+              <p id="weekly-sub" class="panel-sub">
+                Unique lowercase requesters per UTC Monday week from <code>/api/tasks</code>.
+              </p>
+            </div>
+            <div class="panel-tools">
+              <button type="button" class="copy-link-btn" data-section="weekly">Link</button>
+            </div>
+          </div>
+          <div id="weekly-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section id="view-breakdowns" class="panel span-12" aria-labelledby="heading-breakdowns">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-breakdowns" class="panel-title">Breakdowns by Status, Mode &amp; Actor Type</h2>
+              <p id="breakdowns-sub" class="panel-sub">
+                Official <code>/api/stats/breakdowns</code>.
+              </p>
+            </div>
+            <div class="panel-tools">
+              <button type="button" class="copy-link-btn" data-section="breakdowns">Link</button>
+            </div>
+          </div>
+          <div id="breakdowns-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section id="view-heatmap" class="panel span-6" aria-labelledby="heading-heatmap">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-heatmap" class="panel-title">Activity Heatmap (hourOfWeek)</h2>
+              <p id="heatmap-sub" class="panel-sub">
+                Official <code>/api/stats/activity-heatmap</code> across UTC days (0–6) and hours (00–23).
+              </p>
+            </div>
+            <div class="panel-tools">
+              <button type="button" class="copy-link-btn" data-section="heatmap">Link</button>
+            </div>
+          </div>
+          <div id="heatmap-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section id="view-feed" class="panel span-6" aria-labelledby="heading-feed">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-feed" class="panel-title">Live Activity Feed</h2>
+              <p id="feed-sub" class="panel-sub">
+                Official <code>/api/stats/activity-feed</code>; each item inspected by <code>chainId</code>.
+              </p>
+            </div>
+            <div class="panel-tools">
+              <div class="segmented" role="group" aria-label="Feed chain filter">
+                <button type="button" class="seg-btn" data-feed-filter="selected" aria-pressed="true">
+                  Selected Chain
+                </button>
+                <button type="button" class="seg-btn" data-feed-filter="all" aria-pressed="false">
+                  All Chains
+                </button>
+              </div>
+              <button type="button" class="copy-link-btn" data-section="feed">Link</button>
+            </div>
+          </div>
+          <div id="feed-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section id="view-methods" class="panel span-12" aria-labelledby="heading-methods">
+          <div class="panel-head">
+            <div>
+              <h2 id="heading-methods" class="panel-title">Data Freshness, Coverage &amp; Methodology</h2>
+              <p class="panel-sub">
+                All numbers are fetched server-side from <code>https://api.taskmarket.dev/api/</code> and cached for at least 60 seconds.
+              </p>
+            </div>
+            <div class="panel-tools">
+              <button type="button" class="copy-link-btn" data-section="methods">Link</button>
+            </div>
+          </div>
+          <div id="methods-container">
+            <div class="skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <div class="footer-row">
+          <span>
+            Built for a paid Taskmarket bounty (<code class="mono">TSK-BRK611AN</code>). Not an official Taskmarket product.
+          </span>
+          <span class="mono">taskmarket.dev</span>
+        </div>
+        <div class="footer-row">
+          <span>Read-only · No wallet connection · No third-party tracking · No guessed wallet identities</span>
+          <a href="/share-og.png" target="_blank" rel="noopener">Open 1200×630 share image</a>
+        </div>
+      </footer>
+    </div>
+
+    <div id="share-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
+      <div class="modal-card">
+        <div class="panel-head" style="margin-bottom: 0;">
+          <div>
+            <h2 id="share-modal-title" class="panel-title">Share Image (1200×630 PNG)</h2>
+            <p class="panel-sub">Configured via <code>og:image</code> and <code>twitter:image</code> at <code>/share-og.png</code>.</p>
+          </div>
+          <button type="button" id="close-share-btn" class="ghost-btn">Close</button>
+        </div>
+        <img class="modal-img" src="/share-og.png" alt="Taskmarket Live Market Visualizer share preview" width="1200" height="630" />
+      </div>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

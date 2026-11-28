@@ -1,0 +1,13 @@
+# Local Taskmarket dashboard
+
+Requires Node.js 26. Run `node server.mjs` and open `http://127.0.0.1:3000/`. The server binds loopback only; set `PORT` to change its port. No dependency installation is needed. The independent `public/` frontend is supplied separately. Run `node --test` for fixtures.
+
+`GET /api/dashboard?chainId=4217&range=30d` accepts chain 4217 (Tempo) or 8453 (Base), range `7d`, `30d`, `90d`, or `all`. Upstream data is read-only. Official endpoint scopes vary: chain filtering is not verified for breakdowns, time series or heatmap; activity-feed has been observed to contain both chains, so inspect each item's chainId. Stats include fields with potentially different scopes. Preserve raw integer token amounts and use the token only when the amount's chain is established. Each response includes `asOf` and `coverage`.
+
+Weekly poster counts use distinct lowercase requester addresses, grouping by UTC Monday. Finite ranges extend back to the preceding Monday and the current week is partial; empty weeks are omitted. Pagination stops only after crossing that boundary or reaching the end. Incomplete or invalid pagination produces no weekly counts and a reason instead of invented zeroes. Completeness depends on the upstream cursor ordering and data availability.
+
+Successful dashboard responses are cached in memory for at least 60 seconds with concurrent requests coalesced. If refresh fails, a prior result up to one hour old is returned with `coverage.cache.stale=true` and the failure reason; otherwise the server returns HTTP 502. Stop the server with Ctrl-C. No deployment or buyer submission is performed.
+
+## Verification receipt
+
+On 2026-11-28 12:53:34–35 Taipei, a temporary loopback server returned HTTP 200 for `7d` on both chains. The five market stats (`registeredWorkers`, `activeWorkers7d`, `activeAgents7d`, `openTasks`, `paidWorkers`) matched simultaneous official reads: 4217 = `149099, 546, 514, 74, 203`; 8453 = `149099, 546, 514, 74, 478`. The local server was closed after the test. These are snapshots, not claims that all five fields are chain-specific. Weekly traversal used 14 pages and 1 page respectively; current weeks remain partial. A one-millisecond cursor overlap returned the previous boundary record in a live probe; overlap and ID deduplication reduce timestamp-boundary loss, but source completeness still depends on upstream pagination semantics and ordering. Tests: `node --test data.test.mjs` passed 6/6. The `all` upstream time-series and heatmap endpoints each returned HTTP 200, but complete live end-to-end traversal for every range was not exercised.
